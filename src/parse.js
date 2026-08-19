@@ -86,7 +86,11 @@ export function humanize(raw) {
   if (lower.includes('double-quoted') || lower.includes("property name")) {
     return 'Property names must be wrapped in double quotes.';
   }
-  return raw.endsWith('.') ? raw : raw + '.';
+  // Generic fallback: strip any volatile "... at position N (line/column ...)"
+  // tail so we do not duplicate the location we already report separately.
+  const cleaned = raw.replace(/\s+(?:in JSON\s+)?at position \d+.*$/i, '').trim();
+  const out = cleaned || raw;
+  return out.endsWith('.') ? out : out + '.';
 }
 
 // Convenience: parse both sides at once for the UI.

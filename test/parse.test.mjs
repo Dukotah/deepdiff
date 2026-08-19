@@ -125,6 +125,20 @@ test('humanize: strips volatile position tail', () => {
   assert.ok(!/position 12/.test(out));
 });
 
+test('humanize: strips position tail from non-whitespace-after-JSON errors', () => {
+  // This V8 message matched none of the specific branches and previously leaked
+  // "at position 5", duplicating the location we report via line/column.
+  const out = humanize('Unexpected non-whitespace character after JSON at position 5');
+  assert.ok(!/position 5/.test(out), out);
+  assert.match(out, /\.$/);
+});
+
+test('parseJSON: extra data after valid JSON reports a clean message', () => {
+  const r = parseJSON('{} garbage');
+  assert.equal(r.ok, false);
+  assert.ok(!/position \d+/.test(r.error.message), r.error.message);
+});
+
 test('parseBoth: parses both sides independently', () => {
   const r = parseBoth('{ "a": 1 }', 'not json');
   assert.equal(r.left.ok, true);

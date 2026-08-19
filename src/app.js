@@ -146,8 +146,13 @@ function renderTree(nodes, summary) {
 
 function renderNode(node) {
   const row = document.createElement('div');
-  const statusCls = node.status === 'container' ? `container container-${node.childStatus}` : node.status;
-  row.className = `node node-${statusCls}`;
+  if (node.status === 'container') {
+    // Container rows get both `node-container` and the rolled-up tint class
+    // `node-container-<childStatus>` (matches the CSS in styles/main.css).
+    row.className = `node node-container node-container-${node.childStatus}`;
+  } else {
+    row.className = `node node-${node.status}`;
+  }
   row.style.setProperty('--depth', String(node.depth));
 
   const gutter = document.createElement('span');
