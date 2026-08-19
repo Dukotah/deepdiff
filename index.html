@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeepDiff — Structural JSON Diff Tool (client-side, private)</title>
+  <meta name="description" content="Paste two JSON blobs and instantly see a color-coded deep structural diff — added, removed, changed, and type-changed keys with JSON-path breadcrumbs. Runs entirely in your browser; nothing is uploaded." />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <header class="site">
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">{ }</div>
+        <div>
+          <h1>DeepDiff</h1>
+        </div>
+      </div>
+      <p class="tagline">
+        Paste two JSON blobs and instantly see a color-coded <strong>deep structural diff</strong> —
+        added, removed, changed, and type-changed keys, each with a JSON-path breadcrumb. Not a noisy
+        line diff. Everything runs in your browser — nothing is ever uploaded.
+      </p>
+      <nav class="header-links" aria-label="Page sections">
+        <a href="#tool">Diff now</a>
+        <a href="#how">How it works</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/Dukotah/deepdiff">Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap" id="tool">
+    <!-- Inputs -->
+    <section class="card" aria-labelledby="inputs-h">
+      <div class="step-label"><span class="step-num">1</span> Paste both documents</div>
+      <h2 id="inputs-h">Left (original) vs. Right (new)</h2>
+      <p class="hint">Type or paste JSON on each side. The diff updates live as you edit.</p>
+
+      <div class="panels">
+        <div class="panel">
+          <label for="left-input">Left — original JSON</label>
+          <textarea id="left-input" spellcheck="false" aria-describedby="left-error"
+            placeholder='{ "name": "Ada", "role": "user" }'></textarea>
+          <div class="parse-error" id="left-error" role="alert" hidden></div>
+        </div>
+        <div class="panel">
+          <label for="right-input">Right — new JSON</label>
+          <textarea id="right-input" spellcheck="false" aria-describedby="right-error"
+            placeholder='{ "name": "Ada", "role": "admin" }'></textarea>
+          <div class="parse-error" id="right-error" role="alert" hidden></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="examples" id="examples" aria-label="Load an example"></div>
+        <div class="control-actions">
+          <button type="button" id="swap-btn" class="btn">Swap ⇄</button>
+          <button type="button" id="clear-btn" class="btn">Clear</button>
+          <button type="button" id="share-btn" class="btn btn-primary" title="Copy a shareable link (encoded in the URL, never sent to a server)">Copy share link</button>
+        </div>
+      </div>
+      <p class="share-note" id="share-note" role="status" hidden>Link copied — both blobs are encoded in the URL hash and stay in your browser.</p>
+    </section>
+
+    <!-- Result -->
+    <section class="card" aria-labelledby="result-h" aria-live="polite">
+      <div class="step-label"><span class="step-num">2</span> The deep diff</div>
+      <h2 id="result-h">What changed</h2>
+
+      <div class="result-bar">
+        <div id="summary" class="summary" hidden></div>
+        <div class="view-controls">
+          <label class="checkbox">
+            <input type="checkbox" id="toggle-unchanged" checked />
+            <span>Show unchanged</span>
+          </label>
+          <label class="field-inline">
+            <span>Filter</span>
+            <select id="filter">
+              <option value="all">All</option>
+              <option value="added">Added only</option>
+              <option value="removed">Removed only</option>
+              <option value="changed">Changed only</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div id="empty-state" class="empty-state" hidden></div>
+      <div id="diff-output" class="diff-output"></div>
+
+      <div class="legend" aria-label="Color legend">
+        <span class="legend-item"><span class="swatch swatch-added"></span> added</span>
+        <span class="legend-item"><span class="swatch swatch-removed"></span> removed</span>
+        <span class="legend-item"><span class="swatch swatch-changed"></span> changed</span>
+        <span class="legend-item"><span class="swatch swatch-type-changed"></span> type changed</span>
+        <span class="legend-item"><span class="swatch swatch-unchanged"></span> unchanged</span>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="card" id="how" aria-labelledby="how-h">
+      <div class="step-label">Under the hood</div>
+      <h2 id="how-h">How the deep diff works</h2>
+      <ul class="prose">
+        <li><strong>Structural, not line-based.</strong> DeepDiff parses both sides into real JSON, then walks the two trees in parallel — so a re-ordered object key is <em>not</em> flagged as a change, and a value buried ten levels deep still is.</li>
+        <li><strong>Key-aware &amp; type-aware.</strong> Every node is classified: <code>added</code>, <code>removed</code>, <code>changed</code> (same type, new value), or <code>type-changed</code> (e.g. <code>"2"</code> the string vs <code>2</code> the number — a classic config bug).</li>
+        <li><strong>JSON-path breadcrumbs.</strong> Each changed node shows its exact path like <code>$.profile.tags[2]</code>. Click any path to copy it.</li>
+        <li><strong>Arrays diff positionally</strong> by index, and containers roll up a summary tint so you can spot which subtree moved at a glance.</li>
+      </ul>
+    </section>
+
+    <!-- Privacy -->
+    <section class="card" id="privacy" aria-labelledby="privacy-h">
+      <div class="step-label">Privacy</div>
+      <h2 id="privacy-h">Client-side only, by design</h2>
+      <p class="hint">There is no backend. Your JSON never leaves the tab — parsing, diffing, and rendering all happen in JavaScript on your machine. The "Copy share link" button encodes both blobs into the URL <em>hash</em> (the part after <code>#</code>), which browsers never transmit to a server. Safe for diffing sensitive payloads.</p>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="wrap">
+      <p>MIT · Built in the open · Part of the <a href="https://github.com/Dukotah">Dukotah toolkit</a></p>
+    </div>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

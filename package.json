@@ -1,0 +1,27 @@
+{
+  "name": "deepdiff",
+  "version": "1.0.0",
+  "description": "Structural JSON diff tool — paste two JSON blobs and instantly see a color-coded deep diff (added, removed, changed, type-changed) with JSON-path breadcrumbs. Client-side only; nothing is uploaded.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dukotah",
+  "homepage": "https://dukotah.github.io/deepdiff/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Dukotah/deepdiff.git"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "json",
+    "json-diff",
+    "diff",
+    "deep-diff",
+    "compare-json",
+    "json-compare",
+    "jsonpath",
+    "developer-tools",
+    "client-side"
+  ]
+}
