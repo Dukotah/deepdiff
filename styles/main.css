@@ -25,6 +25,67 @@
   --sans: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
 }
 
+/* Light palette — same variable names, re-tinted for adequate contrast. Applied
+   when the user explicitly picks Light (data-theme="light") OR when the OS asks
+   for light and the user has not overridden (handled by the media query below).
+   The default (no attribute, dark-preferring OS) stays the dark palette above. */
+:root[data-theme="light"] {
+  --bg: #f6f8fa;
+  --bg-alt: #ffffff;
+  --bg-inset: #eaeef2;
+  --panel: #ffffff;
+  --border: #d0d7de;
+  --border-soft: #e2e6ea;
+  --text: #1f2328;
+  --text-dim: #57606a;
+  --text-faint: #818b98;
+  --accent: #0969da;
+  --accent-dim: #0969da;
+  --green: #1a7f37;
+  --green-bg: rgba(26, 127, 55, 0.12);
+  --amber: #9a6700;
+  --amber-bg: rgba(154, 103, 0, 0.14);
+  --red: #cf222e;
+  --red-bg: rgba(207, 34, 46, 0.10);
+  --purple: #8250df;
+  --purple-bg: rgba(130, 80, 223, 0.12);
+  --code-bg: #f0f3f6;
+}
+
+/* Auto: follow the OS. Only applies when the user has NOT pinned a theme
+   (i.e. no data-theme attribute is present on <html>). */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #f6f8fa;
+    --bg-alt: #ffffff;
+    --bg-inset: #eaeef2;
+    --panel: #ffffff;
+    --border: #d0d7de;
+    --border-soft: #e2e6ea;
+    --text: #1f2328;
+    --text-dim: #57606a;
+    --text-faint: #818b98;
+    --accent: #0969da;
+    --accent-dim: #0969da;
+    --green: #1a7f37;
+    --green-bg: rgba(26, 127, 55, 0.12);
+    --amber: #9a6700;
+    --amber-bg: rgba(154, 103, 0, 0.14);
+    --red: #cf222e;
+    --red-bg: rgba(207, 34, 46, 0.10);
+    --purple: #8250df;
+    --purple-bg: rgba(130, 80, 223, 0.12);
+    --code-bg: #f0f3f6;
+  }
+}
+
+/* Drag-and-drop affordance on the input panels. */
+.drag-over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -4px;
+}
+.drag-over textarea { background: var(--bg-inset); }
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
@@ -42,7 +103,7 @@ a:hover { text-decoration: underline; }
 /* ── Header ─────────────────────────────────────────────────────────────── */
 header.site {
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, #161b22, #0d1117);
+  background: linear-gradient(180deg, var(--bg-alt), var(--bg));
   padding: 34px 0 26px;
 }
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -108,7 +169,7 @@ textarea[aria-invalid="true"] { border-color: var(--red); }
   margin-top: 8px; background: var(--red-bg); border: 1px solid var(--red);
   border-radius: 8px; padding: 10px 12px; font-size: 0.84rem;
 }
-.err-msg { color: #ffb0ab; font-weight: 600; }
+.err-msg { color: var(--red); font-weight: 600; }
 .err-snippet {
   margin: 8px 0 0; font-family: var(--mono); font-size: 0.78rem;
   color: var(--text-dim); white-space: pre; overflow-x: auto;
@@ -149,6 +210,7 @@ textarea[aria-invalid="true"] { border-color: var(--red); }
 .pill-removed { color: var(--red); border-color: var(--red); background: var(--red-bg); }
 .pill-changed { color: var(--amber); border-color: var(--amber); background: var(--amber-bg); }
 .pill-type-changed { color: var(--purple); border-color: var(--purple); background: var(--purple-bg); }
+.pill-moved { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); }
 
 .view-controls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .checkbox { display: inline-flex; align-items: center; gap: 6px; font-size: 0.84rem; color: var(--text-dim); cursor: pointer; }
@@ -167,13 +229,36 @@ textarea[aria-invalid="true"] { border-color: var(--red); }
   border-radius: 8px; font-size: 0.95rem;
 }
 
+/* ── Tree actions (fold + export) ───────────────────────────────────────── */
+.tree-actions {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; flex-wrap: wrap; margin: 2px 0 10px;
+}
+.fold-actions, .export-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-sm { font-size: 0.78rem; padding: 5px 10px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--border); }
+.export-note { margin: 0 0 10px; color: var(--green); font-size: 0.82rem; }
+
 /* ── Diff tree ──────────────────────────────────────────────────────────── */
 .diff-output { margin-top: 4px; }
+.tree, .tree-children {
+  list-style: none; margin: 0; padding: 0;
+}
 .tree {
   background: var(--bg-inset); border: 1px solid var(--border);
   border-radius: 8px; padding: 8px 0; overflow-x: auto;
 }
-.tree-empty { padding: 18px; text-align: center; color: var(--text-faint); font-size: 0.88rem; }
+.tree-item { display: block; }
+.tree-empty { padding: 18px; text-align: center; color: var(--text-faint); font-size: 0.88rem; list-style: none; }
+
+.fold-toggle {
+  width: 0.9em; flex: none; background: none; border: none; cursor: pointer;
+  color: var(--text-faint); font-size: 0.9em; padding: 0; line-height: 1;
+  font-family: var(--mono);
+}
+.fold-toggle:hover { color: var(--accent); }
+.fold-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
 .node {
   display: flex; align-items: baseline; gap: 8px;
   padding: 3px 14px 3px calc(14px + var(--depth) * 18px);
@@ -197,8 +282,8 @@ textarea[aria-invalid="true"] { border-color: var(--red); }
   border-radius: 5px; padding: 0 6px; border: 1px solid transparent;
   white-space: pre-wrap; word-break: break-word;
 }
-.chip-left { color: #ffb0ab; background: var(--red-bg); }
-.chip-right { color: #93e6a0; background: var(--green-bg); }
+.chip-left { color: var(--red); background: var(--red-bg); }
+.chip-right { color: var(--green); background: var(--green-bg); }
 .chip-same { color: var(--text-dim); background: transparent; }
 .type-note { color: var(--purple); font-size: 0.76rem; }
 
@@ -211,14 +296,18 @@ textarea[aria-invalid="true"] { border-color: var(--red); }
 .node-changed .key { color: var(--amber); }
 .node-type-changed { border-left-color: var(--purple); }
 .node-type-changed .key { color: var(--purple); }
+.node-moved { border-left-color: var(--accent); }
+.node-moved .key { color: var(--accent); }
 .node-unchanged { border-left-color: var(--border-soft); }
 .node-unchanged .key { color: var(--text-dim); }
+.moved-note { color: var(--accent); font-size: 0.78rem; font-style: italic; }
 
 /* containers get a subtle rolled-up tint */
 .node-container .key { color: var(--text); }
 .node-container-added { border-left-color: rgba(63,185,80,0.5); }
 .node-container-removed { border-left-color: rgba(248,81,73,0.5); }
 .node-container-changed { border-left-color: rgba(210,153,34,0.5); }
+.node-container-moved { border-left-color: var(--accent); }
 .node-container-unchanged { border-left-color: var(--border-soft); }
 
 .type-badge {
@@ -237,6 +326,7 @@ textarea[aria-invalid="true"] { border-color: var(--red); }
 .swatch-removed { background: var(--red); }
 .swatch-changed { background: var(--amber); }
 .swatch-type-changed { background: var(--purple); }
+.swatch-moved { background: var(--accent); }
 .swatch-unchanged { background: var(--border); }
 
 /* ── Prose ──────────────────────────────────────────────────────────────── */

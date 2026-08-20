@@ -47,8 +47,8 @@ export const EXAMPLES = [
   },
   {
     id: 'array-reorder',
-    label: 'Array edits',
-    hint: 'Positional array diffing — items added, removed, and changed by index.',
+    label: 'Array: keyed reorder',
+    hint: 'Smart array diffing — items matched by sku, so a reorder + one edit reads as "moved" + "changed", not a cascade.',
     left: JSON.stringify({
       items: [
         { sku: 'A1', qty: 1 },
@@ -58,9 +58,21 @@ export const EXAMPLES = [
     }, null, 2),
     right: JSON.stringify({
       items: [
+        { sku: 'C3', qty: 2 },
         { sku: 'A1', qty: 3 },
         { sku: 'B2', qty: 5 },
       ],
+    }, null, 2),
+  },
+  {
+    id: 'array-insert',
+    label: 'Array: front insert',
+    hint: 'The classic API-list case — one item prepended. LCS matching shows a single "added", not a whole shifted cascade.',
+    left: JSON.stringify({
+      log: ['boot', 'connect', 'ready'],
+    }, null, 2),
+    right: JSON.stringify({
+      log: ['init', 'boot', 'connect', 'ready'],
     }, null, 2),
   },
   {

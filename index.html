@@ -26,6 +26,7 @@
         <a href="#how">How it works</a>
         <a href="#privacy">Privacy</a>
         <a href="https://github.com/Dukotah/deepdiff">Source</a>
+        <button type="button" id="theme-btn" class="theme-btn" aria-label="Toggle color theme" title="Toggle light / dark / auto theme">Theme: Auto</button>
       </nav>
     </div>
   </header>
@@ -38,16 +39,28 @@
       <p class="hint">Type or paste JSON on each side. The diff updates live as you edit.</p>
 
       <div class="panels">
-        <div class="panel">
-          <label for="left-input">Left — original JSON</label>
+        <div class="panel" id="left-panel">
+          <div class="panel-head">
+            <label for="left-input">Left — original JSON</label>
+            <label class="file-btn" title="Load a .json file">
+              <input type="file" id="left-file" accept=".json,application/json,text/plain" hidden />
+              <span>Load file</span>
+            </label>
+          </div>
           <textarea id="left-input" spellcheck="false" aria-describedby="left-error"
-            placeholder='{ "name": "Ada", "role": "user" }'></textarea>
+            placeholder='{ "name": "Ada", "role": "user" }  — or drop a .json file here'></textarea>
           <div class="parse-error" id="left-error" role="alert" hidden></div>
         </div>
-        <div class="panel">
-          <label for="right-input">Right — new JSON</label>
+        <div class="panel" id="right-panel">
+          <div class="panel-head">
+            <label for="right-input">Right — new JSON</label>
+            <label class="file-btn" title="Load a .json file">
+              <input type="file" id="right-file" accept=".json,application/json,text/plain" hidden />
+              <span>Load file</span>
+            </label>
+          </div>
           <textarea id="right-input" spellcheck="false" aria-describedby="right-error"
-            placeholder='{ "name": "Ada", "role": "admin" }'></textarea>
+            placeholder='{ "name": "Ada", "role": "admin" }  — or drop a .json file here'></textarea>
           <div class="parse-error" id="right-error" role="alert" hidden></div>
         </div>
       </div>
@@ -82,10 +95,24 @@
               <option value="added">Added only</option>
               <option value="removed">Removed only</option>
               <option value="changed">Changed only</option>
+              <option value="moved">Moved only</option>
             </select>
           </label>
         </div>
       </div>
+
+      <div class="tree-actions">
+        <div class="fold-actions">
+          <button type="button" id="expand-all" class="btn btn-sm">Expand all</button>
+          <button type="button" id="collapse-all" class="btn btn-sm">Collapse unchanged</button>
+        </div>
+        <div class="export-actions">
+          <button type="button" id="copy-text-btn" class="btn btn-sm" title="Copy the diff as a unified-by-path text block">Copy diff</button>
+          <button type="button" id="copy-md-btn" class="btn btn-sm" title="Copy as a Markdown ```diff block for a PR or Slack">Copy as Markdown</button>
+          <button type="button" id="copy-summary-btn" class="btn btn-sm" title="Copy the one-line summary">Copy summary</button>
+        </div>
+      </div>
+      <p class="export-note" id="export-note" role="status" hidden></p>
 
       <div id="empty-state" class="empty-state" hidden></div>
       <div id="diff-output" class="diff-output"></div>
@@ -95,6 +122,7 @@
         <span class="legend-item"><span class="swatch swatch-removed"></span> removed</span>
         <span class="legend-item"><span class="swatch swatch-changed"></span> changed</span>
         <span class="legend-item"><span class="swatch swatch-type-changed"></span> type changed</span>
+        <span class="legend-item"><span class="swatch swatch-moved"></span> moved</span>
         <span class="legend-item"><span class="swatch swatch-unchanged"></span> unchanged</span>
       </div>
     </section>
@@ -107,7 +135,8 @@
         <li><strong>Structural, not line-based.</strong> DeepDiff parses both sides into real JSON, then walks the two trees in parallel — so a re-ordered object key is <em>not</em> flagged as a change, and a value buried ten levels deep still is.</li>
         <li><strong>Key-aware &amp; type-aware.</strong> Every node is classified: <code>added</code>, <code>removed</code>, <code>changed</code> (same type, new value), or <code>type-changed</code> (e.g. <code>"2"</code> the string vs <code>2</code> the number — a classic config bug).</li>
         <li><strong>JSON-path breadcrumbs.</strong> Each changed node shows its exact path like <code>$.profile.tags[2]</code>. Click any path to copy it.</li>
-        <li><strong>Arrays diff positionally</strong> by index, and containers roll up a summary tint so you can spot which subtree moved at a glance.</li>
+        <li><strong>Smart array diffing.</strong> Arrays are matched by identity, not by index: if elements carry a stable id-like key (<code>id</code>, <code>_id</code>, <code>sku</code>, <code>name</code>…) they are paired by that key; otherwise a longest-common-subsequence match is used. So a single front insert shows as one <code>added</code> — not a cascade — and an item that only shifted position reads as <code>moved</code>.</li>
+        <li><strong>Foldable tree.</strong> Every container folds; unchanged subtrees start collapsed so a 200-line document stays navigable. Containers roll up a summary tint so you can spot which subtree changed at a glance.</li>
       </ul>
     </section>
 

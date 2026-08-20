@@ -1,6 +1,6 @@
 {
   "name": "deepdiff",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Structural JSON diff tool — paste two JSON blobs and instantly see a color-coded deep diff (added, removed, changed, type-changed) with JSON-path breadcrumbs. Client-side only; nothing is uploaded.",
   "type": "module",
   "license": "MIT",

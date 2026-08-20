@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   diff, deepEqual, jsonType, isContainer, ABSENT, isAbsent,
   renderPath, rollupStatus, summarize, isIdentical, segmentLabel,
+  lcsPairs, planArray, markMoves,
 } from '../src/diff.js';
 
 // Helper: find the leaf node for a given rendered path.
@@ -278,4 +279,185 @@ test('diff: unchanged leaf recorded with both sides equal', () => {
   const n = nodeAt(nodes, '$.a');
   assert.equal(n.status, 'unchanged');
   assert.equal(n.left, n.right);
+});
+
+// ── Smart array diffing (LCS + keyed matching + genuine-move detection) ───────
+// These are the v1.1 headline: index-pairing turned a single front insert into a
+// cascade of false changes/moves. The engine must now match by identity so an
+// insert/delete/reorder reads as the minimal add/remove/moved set.
+
+function statusesUnder(nodes, prefix) {
+  return nodes
+    .filter((n) => n.status !== 'container' && n.path.startsWith(prefix))
+    .map((n) => `${n.path}:${n.status}`);
+}
+
+test('lcsPairs: finds the longest common subsequence by deep equality', () => {
+  assert.deepEqual(lcsPairs([1, 2, 3], [2, 3]), [[1, 0], [2, 1]]);
+  assert.deepEqual(lcsPairs(['a', 'b', 'c'], ['a', 'c']), [[0, 0], [2, 1]]);
+  assert.deepEqual(lcsPairs([], [1, 2]), []);
+});
+
+test('lcsPairs: matches structural values, not references', () => {
+  const pairs = lcsPairs([{ x: 1 }, { x: 2 }], [{ x: 2 }]);
+  assert.deepEqual(pairs, [[1, 0]]);
+});
+
+test('array front-insert is ONE added, not a shifted cascade', () => {
+  const { nodes, summary } = diff({ l: ['b', 'c'] }, { l: ['a', 'b', 'c'] });
+  assert.equal(summary.added, 1);
+  assert.equal(summary.changed, 0);
+  assert.equal(summary.moved, 0);      // b and c shifted only incidentally
+  assert.equal(summary.unchanged, 2);
+  assert.equal(nodeAt(nodes, '$.l[0]').status, 'added');
+});
+
+test('array front-delete is ONE removed, not a cascade', () => {
+  const { summary } = diff({ l: ['a', 'b', 'c'] }, { l: ['b', 'c'] });
+  assert.equal(summary.removed, 1);
+  assert.equal(summary.changed, 0);
+  assert.equal(summary.moved, 0);
+  assert.equal(summary.unchanged, 2);
+});
+
+test('array append yields added elements only', () => {
+  const { nodes, summary } = diff({ a: [1] }, { a: [1, 2, 3] });
+  assert.equal(summary.added, 2);
+  assert.equal(summary.unchanged, 1);
+  assert.equal(nodeAt(nodes, '$.a[1]').status, 'added');
+  assert.equal(nodeAt(nodes, '$.a[2]').status, 'added');
+});
+
+test('array elements matched by id-like key across a reorder', () => {
+  const left = { list: [{ id: 1, v: 'x' }, { id: 2, v: 'y' }, { id: 3, v: 'z' }] };
+  const right = { list: [{ id: 3, v: 'z' }, { id: 1, v: 'x' }, { id: 2, v: 'y' }] };
+  const { summary } = diff(left, right);
+  // A pure rotation of 3 keyed objects is expressible as ONE move.
+  assert.equal(summary.moved, 1);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+  assert.equal(summary.changed, 0);
+});
+
+test('keyed matching: a reorder + one edit reads as changed, not a cascade', () => {
+  const left = { items: [{ sku: 'A1', qty: 1 }, { sku: 'B2', qty: 5 }] };
+  const right = { items: [{ sku: 'B2', qty: 5 }, { sku: 'A1', qty: 9 }] };
+  const { nodes, summary } = diff(left, right);
+  assert.equal(summary.changed, 1);   // A1.qty 1 -> 9
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+  // The edited element is found by its key, wherever it moved to.
+  const changed = nodes.find((n) => n.status === 'changed');
+  assert.ok(changed.path.endsWith('.qty'));
+});
+
+test('keyed matching: added and removed keyed elements detected', () => {
+  const left = { u: [{ id: 1 }, { id: 2 }] };
+  const right = { u: [{ id: 2 }, { id: 3 }] };
+  const { summary } = diff(left, right);
+  assert.equal(summary.added, 1);    // id 3
+  assert.equal(summary.removed, 1);  // id 1
+});
+
+test('keyed matching only fires when the key is unique on both sides', () => {
+  // Duplicate ids make the key unsafe -> falls back to LCS (positional-ish).
+  const left = { u: [{ id: 1, v: 'a' }, { id: 1, v: 'b' }] };
+  const right = { u: [{ id: 1, v: 'a' }, { id: 1, v: 'c' }] };
+  const plan = planArray(left.u, right.u);
+  assert.equal(plan.strategy, 'lcs');
+});
+
+test('planArray picks a keyed strategy for uniformly-keyed objects', () => {
+  const plan = planArray([{ id: 1 }, { id: 2 }], [{ id: 2 }, { id: 1 }]);
+  assert.equal(plan.strategy, 'key');
+  assert.equal(plan.key, 'id');
+});
+
+test('genuine move in a scalar array is reported once, not as remove+add', () => {
+  // [1,2,3] -> [2,3,1]: the 1 jumped to the end.
+  const { nodes, summary } = diff([1, 2, 3], [2, 3, 1]);
+  assert.equal(summary.moved, 1);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+  const moved = nodes.find((n) => n.status === 'moved');
+  assert.equal(moved.fromIndex, 0);
+  assert.equal(moved.toIndex, 2);
+});
+
+test('a single transposition [a,b] -> [b,a] is one move', () => {
+  const { summary } = diff(['a', 'b'], ['b', 'a']);
+  assert.equal(summary.moved, 1);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+});
+
+test('markMoves: elements displaced only by an insertion are NOT moves', () => {
+  // left indices [0,1] survive in order after prepending a new element.
+  const moves = markMoves([{ li: null, ri: 0 }, { li: 0, ri: 1 }, { li: 1, ri: 2 }]);
+  assert.equal(moves.size, 0);
+});
+
+test('markMoves: an element that jumps out of order IS a move', () => {
+  // matched pairs (by ri order) have left indices [1,2,0] -> LIS is [1,2], so 0 moved.
+  const moves = markMoves([{ li: 1, ri: 0 }, { li: 2, ri: 1 }, { li: 0, ri: 2 }]);
+  assert.equal(moves.size, 1);
+  assert.ok(moves.has(2)); // the ri of the out-of-order pair
+});
+
+test('a tail scalar edit is a change, not remove+add', () => {
+  const { nodes, summary } = diff([1, 2, 3], [1, 2, 9]);
+  assert.equal(summary.changed, 1);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+  assert.equal(nodeAt(nodes, '$[2]').status, 'changed');
+});
+
+test('moved nodes carry fromIndex/toIndex and a moved rollup does not read identical', () => {
+  const { summary } = diff([1, 2, 3], [3, 1, 2]);
+  assert.ok(summary.moved >= 1);
+  assert.equal(isIdentical(summary), false); // order changed => not identical
+});
+
+test('the array-insert showcase example produces exactly one added row', () => {
+  // Mirrors data/examples.js "Array: front insert" — its hint promises this.
+  const left = { log: ['boot', 'connect', 'ready'] };
+  const right = { log: ['init', 'boot', 'connect', 'ready'] };
+  const { nodes, summary } = diff(left, right);
+  const changes = statusesUnder(nodes, '$.log').filter((s) => !s.endsWith(':unchanged'));
+  assert.deepEqual(changes, ['$.log[0]:added']);
+  assert.equal(summary.moved, 0);
+});
+
+test('a middle scalar edit is a single change (fusion is not tail-only)', () => {
+  const { nodes, summary } = diff([1, 2, 3], [1, 9, 3]);
+  assert.equal(summary.changed, 1);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+  assert.equal(nodeAt(nodes, '$[1]').status, 'changed');
+});
+
+test('edit-plus-append: one changed and one added, no phantom remove', () => {
+  const { summary } = diff([1, 2], [1, 9, 5]);
+  assert.equal(summary.changed, 1); // 2 -> 9
+  assert.equal(summary.added, 1);   // 5
+  assert.equal(summary.removed, 0);
+});
+
+test('unkeyed object array reorder is detected as a move', () => {
+  const { summary } = diff([{ a: 1 }, { a: 2 }], [{ a: 2 }, { a: 1 }]);
+  assert.equal(summary.moved, 1);
+  assert.equal(summary.changed, 0);
+  assert.equal(summary.added, 0);
+  assert.equal(summary.removed, 0);
+});
+
+test('keyed matching tolerates a mixed reorder + add + remove without cascade', () => {
+  const left = { rows: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+  const right = { rows: [{ id: 'c' }, { id: 'd' }, { id: 'a' }] };
+  const { summary } = diff(left, right);
+  assert.equal(summary.added, 1);    // d
+  assert.equal(summary.removed, 1);  // b
+  assert.equal(summary.changed, 0);
+  // a and c are preserved; at most one of them is a genuine reorder.
+  assert.ok(summary.moved <= 2);
 });

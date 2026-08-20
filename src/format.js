@@ -41,6 +41,7 @@ const STATUS_META = {
   removed: { label: 'removed', cls: 'removed', sign: '−' },
   changed: { label: 'changed', cls: 'changed', sign: '~' },
   'type-changed': { label: 'type changed', cls: 'type-changed', sign: '≠' },
+  moved: { label: 'moved', cls: 'moved', sign: '⇄' },
   unchanged: { label: 'unchanged', cls: 'unchanged', sign: ' ' },
   container: { label: 'container', cls: 'container', sign: ' ' },
 };
@@ -57,6 +58,7 @@ export function summaryLine(summary) {
   if (summary.removed) parts.push(`${summary.removed} removed`);
   if (summary.changed) parts.push(`${summary.changed} changed`);
   if (summary['type-changed']) parts.push(`${summary['type-changed']} type changed`);
+  if (summary.moved) parts.push(`${summary.moved} moved`);
   if (parts.length === 0) return 'No differences — the two documents are structurally identical.';
   return parts.join(' · ');
 }
